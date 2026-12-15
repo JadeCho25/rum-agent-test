@@ -32,7 +32,7 @@
   <button id="cartBtn">장바구니 (<span id="cartCount">0</span>)</button>
 </header>
 <main id="app"></main>
-<div id="notice">테스트용 페이지입니다. 실제 판매·결제는 없습니다.</div>
+<div id="notice">테스트용 페이지입니다. 실제 판매·결제는 없습니다. · <span id="rumStatus">RUM: 확인 중</span></div>
 
 <script>
 /* ---------- Config: read from URL hash so no token is stored in the repo ----------
@@ -102,13 +102,16 @@ render();
 <!-- ---------- Datadog RUM (loaded only when config is present) ---------- -->
 <script>
 (function(){
-  if (!CFG.app || !CFG.ct) { console.warn('[test] RUM config missing (pass #app=..&ct=..)'); return; }
+  const st = t => { const el = document.getElementById('rumStatus'); if (el) el.textContent = t; };
+  if (!CFG.app || !CFG.ct) { st('RUM: OFF (설정값 없음)'); console.warn('[test] RUM config missing (pass #app=..&ct=..)'); return; }
   const s = document.createElement('script'); s.src = 'https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js'; s.async = true;
+  s.onerror = () => st('RUM: OFF (SDK 로드 실패)');
   s.onload = function(){
     DD_RUM.init({ applicationId: CFG.app, clientToken: CFG.ct, site: 'datadoghq.com', service: 'mini-shop-test', env: 'test', version: '0.1',
       sessionSampleRate: 100, sessionReplaySampleRate: 100, trackUserInteractions: true, trackResources: true, trackLongTasks: true,
       defaultPrivacyLevel: 'mask-user-input' });
     DD_RUM.setGlobalContextProperty('test_label', CFG.label);
+    setTimeout(() => { const c = DD_RUM.getInternalContext(); st(c && c.session_id ? ('RUM: ON · ' + CFG.label + ' · ' + c.session_id.slice(0,8)) : 'RUM: OFF (세션 없음)'); }, 1500);
     startSignals();
   };
   document.head.appendChild(s);
