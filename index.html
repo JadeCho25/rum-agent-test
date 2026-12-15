@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Mini Shop (test page)</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;margin:0;background:#fafafa;color:#222}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:#fff;border-bottom:1px solid #e5e5e5;position:sticky;top:0}
+  header h1{font-size:20px;margin:0;cursor:pointer}
+  #q{flex:1;max-width:360px;padding:8px 10px;font-size:15px;border:1px solid #ccc;border-radius:6px}
+  button{padding:8px 14px;font-size:15px;border:1px solid #333;background:#fff;border-radius:6px;cursor:pointer}
+  button.primary{background:#222;color:#fff}
+  main{padding:24px;max-width:960px;margin:0 auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+  .card{background:#fff;border:1px solid #e5e5e5;border-radius:10px;padding:14px;cursor:pointer}
+  .thumb{height:120px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:44px}
+  .price{font-weight:700;margin-top:6px}
+  .muted{color:#777;font-size:13px}
+  .detail{display:flex;gap:28px;flex-wrap:wrap}
+  .detail .thumb{width:280px;height:220px;font-size:80px}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee}
+  #notice{position:fixed;bottom:12px;left:12px;font-size:11px;color:#999}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="logo">🛍️ Mini Shop</h1>
+  <input id="q" placeholder="상품 검색 (예: 머그컵)" autocomplete="off">
+  <button id="searchBtn">검색</button>
+  <button id="cartBtn">장바구니 (<span id="cartCount">0</span>)</button>
+</header>
+<main id="app"></main>
+<div id="notice">테스트용 페이지입니다. 실제 판매·결제는 없습니다.</div>
+
+<script>
+/* ---------- Config: read from URL hash so no token is stored in the repo ----------
+   Usage: index.html#app=<RUM_APPLICATION_ID>&ct=<RUM_CLIENT_TOKEN>&label=<human|hermes|pickle>
+   Values are kept in sessionStorage for the rest of the visit. */
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  ['app','ct','label'].forEach(k => { if (h.get(k)) sessionStorage.setItem('cfg_'+k, h.get(k)); });
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+})();
+const CFG = { app: sessionStorage.getItem('cfg_app'), ct: sessionStorage.getItem('cfg_ct'), label: sessionStorage.getItem('cfg_label') || 'unlabeled' };
+
+/* ---------- Fake catalog ---------- */
+const PRODUCTS = [
+  {id:1, name:'파란 머그컵', price:12000, emoji:'☕', color:'#dbeafe', desc:'350ml 세라믹 머그컵'},
+  {id:2, name:'하얀 머그컵', price:11000, emoji:'🍵', color:'#f3f4f6', desc:'300ml 무광 머그컵'},
+  {id:3, name:'캔버스 토트백', price:25000, emoji:'👜', color:'#fef3c7', desc:'A4가 들어가는 데일리 백'},
+  {id:4, name:'울 니트 비니', price:19000, emoji:'🧢', color:'#fee2e2', desc:'겨울용 니트 모자'},
+  {id:5, name:'면 양말 3팩', price:9000, emoji:'🧦', color:'#dcfce7', desc:'기본 무지 양말'},
+  {id:6, name:'가죽 카드지갑', price:32000, emoji:'💳', color:'#ede9fe', desc:'카드 6장 수납'},
+  {id:7, name:'스테인리스 텀블러', price:21000, emoji:'🥤', color:'#e0f2fe', desc:'500ml 보온보냉'},
+  {id:8, name:'체크 머플러', price:28000, emoji:'🧣', color:'#ffe4e6', desc:'캐시미어 혼방'}
+];
+const won = n => n.toLocaleString('ko-KR') + '원';
+const cart = () => JSON.parse(localStorage.getItem('mini_cart') || '[]');
+const setCart = c => { localStorage.setItem('mini_cart', JSON.stringify(c)); renderCount(); };
+function renderCount(){ document.getElementById('cartCount').textContent = cart().length; }
+
+/* ---------- Simple router (?view=list|detail|cart&id=&q=) ---------- */
+function go(params){ history.pushState(null,'','?'+new URLSearchParams(params)); render(); }
+window.addEventListener('popstate', render);
+function render(){
+  const p = new URLSearchParams(location.search); const view = p.get('view') || 'list'; const app = document.getElementById('app');
+  if (view === 'detail') {
+    const it = PRODUCTS.find(x => x.id == p.get('id')) || PRODUCTS[0];
+    app.innerHTML = `<p><a href="#" id="back">← 목록으로</a></p><div class="detail"><div class="thumb" style="background:${it.color}">${it.emoji}</div>
+      <div><h2>${it.name}</h2><p class="muted">${it.desc}</p><p class="price">${won(it.price)}</p>
+      <p>수량 <select id="qty"><option>1</option><option>2</option><option>3</option></select></p>
+      <button class="primary" id="addCart">장바구니 담기</button></div></div>`;
+    document.getElementById('back').onclick = e => { e.preventDefault(); go({view:'list'}); };
+    document.getElementById('addCart').onclick = () => { const c = cart(); c.push({id:it.id, qty:+document.getElementById('qty').value}); setCart(c); alertBox(it.name + ' 상품을 장바구니에 담았습니다.'); };
+  } else if (view === 'cart') {
+    const c = cart(); let total = 0;
+    const rows = c.map((x,i) => { const it = PRODUCTS.find(p => p.id == x.id); total += it.price * x.qty;
+      return `<div class="row"><span>${it.emoji} ${it.name} × ${x.qty}</span><span>${won(it.price*x.qty)} <button data-rm="${i}">삭제</button></span></div>`; }).join('');
+    app.innerHTML = `<h2>장바구니</h2>${rows || '<p class="muted">장바구니가 비어 있습니다.</p>'}<p class="price">합계 ${won(total)}</p>
+      <button class="primary" id="order">주문하기 (테스트)</button>`;
+    app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const c2 = cart(); c2.splice(+b.dataset.rm,1); setCart(c2); render(); });
+    document.getElementById('order').onclick = () => alertBox('테스트 페이지라 실제 주문은 진행되지 않습니다.');
+  } else {
+    const q = (p.get('q') || '').trim(); const list = PRODUCTS.filter(x => !q || x.name.includes(q));
+    app.innerHTML = (q ? `<p>"${q}" 검색 결과 ${list.length}건</p>` : '') + `<div class="grid">` + list.map(x =>
+      `<div class="card" data-id="${x.id}"><div class="thumb" style="background:${x.color}">${x.emoji}</div><div>${x.name}</div><div class="price">${won(x.price)}</div></div>`).join('') + `</div>`;
+    app.querySelectorAll('.card').forEach(el => el.onclick = () => go({view:'detail', id:el.dataset.id}));
+  }
+  renderCount();
+}
+function alertBox(msg){ const d=document.createElement('div'); d.textContent=msg; d.style.cssText='position:fixed;top:70px;right:20px;background:#222;color:#fff;padding:10px 14px;border-radius:8px'; document.body.appendChild(d); setTimeout(()=>d.remove(),2500); }
+document.getElementById('logo').onclick = () => go({view:'list'});
+document.getElementById('cartBtn').onclick = () => go({view:'cart'});
+document.getElementById('searchBtn').onclick = () => go({view:'list', q:document.getElementById('q').value});
+document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') go({view:'list', q:e.target.value}); });
+render();
+</script>
+
+<!-- ---------- Datadog RUM (loaded only when config is present) ---------- -->
+<script>
+(function(){
+  if (!CFG.app || !CFG.ct) { console.warn('[test] RUM config missing (pass #app=..&ct=..)'); return; }
+  const s = document.createElement('script'); s.src = 'https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js'; s.async = true;
+  s.onload = function(){
+    DD_RUM.init({ applicationId: CFG.app, clientToken: CFG.ct, site: 'datadoghq.com', service: 'mini-shop-test', env: 'test', version: '0.1',
+      sessionSampleRate: 100, sessionReplaySampleRate: 100, trackUserInteractions: true, trackResources: true, trackLongTasks: true,
+      defaultPrivacyLevel: 'mask-user-input' });
+    DD_RUM.setGlobalContextProperty('test_label', CFG.label);
+    startSignals();
+  };
+  document.head.appendChild(s);
+
+  /* ---------- Behaviour signals: human vs automation ---------- */
+  function startSignals(){
+    const s = { webdriver: navigator.webdriver === true, outer_zero: (outerWidth === 0 || outerHeight === 0),
+      hw_threads: navigator.hardwareConcurrency || null, device_memory: navigator.deviceMemory || null,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, langs: (navigator.languages || []).join(','),
+      platform: navigator.platform, touch_points: navigator.maxTouchPoints,
+      mousemove_count: 0, click_count: 0, click_without_move: 0, min_press_ms: null,
+      hidden_interactions: 0, untrusted_events: 0, keydown_count: 0, text_without_keydown: 0, max_move_jump_px: 0 };
+    let lastMove = 0, lastDown = 0, lastKey = 0, lx = null, ly = null;
+    const push = () => DD_RUM.setGlobalContextProperty('agent_signals', Object.assign({}, s));
+    document.addEventListener('mousemove', e => { if (!e.isTrusted) return; s.mousemove_count++; lastMove = performance.now();
+      if (lx !== null) s.max_move_jump_px = Math.max(s.max_move_jump_px, Math.round(Math.hypot(e.clientX-lx, e.clientY-ly))); lx = e.clientX; ly = e.clientY; }, true);
+    document.addEventListener('pointerdown', () => { lastDown = performance.now(); }, true);
+    document.addEventListener('keydown', e => { if (e.isTrusted) { s.keydown_count++; lastKey = performance.now(); } }, true);
+    document.addEventListener('input', e => { if (performance.now() - lastKey > 300 && e.inputType !== 'insertFromPaste') { s.text_without_keydown++; push(); } }, true);
+    document.addEventListener('click', e => {
+      const now = performance.now(); if (!e.isTrusted) s.untrusted_events++;
+      s.click_count++; const moved = (now - lastMove) <= 1000; if (!moved) s.click_without_move++;
+      const press = lastDown ? Math.round(now - lastDown) : null;
+      if (press !== null) s.min_press_ms = (s.min_press_ms === null) ? press : Math.min(s.min_press_ms, press);
+      if (document.hidden || !document.hasFocus()) s.hidden_interactions++;
+      const r = e.target.getBoundingClientRect();
+      push();
+      DD_RUM.addAction('agent_signal_click', { press_ms: press, moved_recently: moved, trusted: e.isTrusted, hidden: document.hidden, has_focus: document.hasFocus(),
+        rel_x: r.width ? Math.round((e.clientX - r.left) / r.width * 1000) : null, rel_y: r.height ? Math.round((e.clientY - r.top) / r.height * 1000) : null });
+    }, true);
+    push();
+  }
+})();
+</script>
+</body>
+</html>
