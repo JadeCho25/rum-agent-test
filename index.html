@@ -104,7 +104,7 @@ render();
 (function(){
   const st = t => { const el = document.getElementById('rumStatus'); if (el) el.textContent = t; };
   if (!CFG.app || !CFG.ct) { st('RUM: OFF (설정값 없음)'); console.warn('[test] RUM config missing (pass #app=..&ct=..)'); return; }
-  const s = document.createElement('script'); s.src = 'https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js'; s.async = true;
+  const s = document.createElement('script'); s.src = 'https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js'; s.async = true; s.crossOrigin = 'anonymous';
   s.onerror = () => st('RUM: OFF (SDK 로드 실패)');
   s.onload = function(){
     DD_RUM.init({ applicationId: CFG.app, clientToken: CFG.ct, site: 'datadoghq.com', service: 'mini-shop-test', env: 'test', version: '0.1',
