@@ -39,9 +39,10 @@
    Usage: index.html#app=<RUM_APPLICATION_ID>&ct=<RUM_CLIENT_TOKEN>&label=<human|hermes|pickle>
    Values are kept in sessionStorage for the rest of the visit. */
 (function(){
-  const h = new URLSearchParams(location.hash.slice(1));
-  ['app','ct','label'].forEach(k => { if (h.get(k)) sessionStorage.setItem('cfg_'+k, h.get(k)); });
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+  let found = false;
+  ['app','ct','label'].forEach(k => { const v = h.get(k) || q.get(k); if (v) { sessionStorage.setItem('cfg_'+k, v); found = true; } });
+  if (found) { ['app','ct','label'].forEach(k => q.delete(k)); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '')); }
 })();
 const CFG = { app: sessionStorage.getItem('cfg_app'), ct: sessionStorage.getItem('cfg_ct'), label: sessionStorage.getItem('cfg_label') || 'unlabeled' };
 
